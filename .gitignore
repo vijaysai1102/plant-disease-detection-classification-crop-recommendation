@@ -1,0 +1,39 @@
+# Python
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+*.so
+.Python
+.env
+.venv
+*.egg-info/
+.eggs/
+dist/
+build/
+
+# Data and models (large)
+data/
+models/*
+!models/.gitkeep
+uploads/
+.keras/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Kaggle
+.kaggle/
+kaggle.json
+
+# Training artifacts
+*.h5
+*.ckpt
+*.tfevents*
