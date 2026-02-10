@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Home — Plant Phenotyping Platform{% endblock %}
+{% block content %}
+<section class="hero">
+  <div class="container">
+    <h1>Plant Disease Detection &amp; Crop Recommendation</h1>
+    <p class="tagline">Upload leaf images for automated disease detection and crop classification, or get data-driven crop recommendations from soil and weather.</p>
+    <div class="cta-grid">
+      <a href="{{ url_for('disease') }}" class="cta-card">
+        <span class="cta-icon">🌿</span>
+        <h2>Disease Detection</h2>
+        <p>Upload a leaf image. Our CNN identifies the crop and disease with high accuracy.</p>
+      </a>
+      <a href="{{ url_for('recommend') }}" class="cta-card">
+        <span class="cta-icon">📊</span>
+        <h2>Crop Recommendation</h2>
+        <p>Enter soil nutrients and weather. Get personalized crop suggestions.</p>
+      </a>
+    </div>
+  </div>
+</section>
+<section class="about">
+  <div class="container">
+    <h2>How it works</h2>
+    <ul class="steps">
+      <li><strong>Disease &amp; crop:</strong> Trained on 50k+ leaf images (PlantVillage), 38 classes. Transfer learning with MobileNetV2.</li>
+      <li><strong>Crop recommendation:</strong> Trained on N, P, K, temperature, humidity, pH, rainfall. Random Forest classifier.</li>
+    </ul>
+  </div>
+</section>
+{% endblock %}

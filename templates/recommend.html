@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Crop Recommendation — Plant Phenotyping Platform{% endblock %}
+{% block content %}
+<section class="page-section">
+  <div class="container">
+    <h1>Crop Recommendation</h1>
+    <p>Enter soil nutrients (N, P, K in kg/ha), temperature (°C), humidity (%), soil pH, and rainfall (mm) for personalized crop suggestions.</p>
+    <form id="recommend-form" class="recommend-form">
+      <div class="form-grid">
+        <label>Nitrogen (N) <input type="number" name="N" step="any" placeholder="e.g. 90" required></label>
+        <label>Phosphorus (P) <input type="number" name="P" step="any" placeholder="e.g. 42" required></label>
+        <label>Potassium (K) <input type="number" name="K" step="any" placeholder="e.g. 43" required></label>
+        <label>Temperature (°C) <input type="number" name="temperature" step="any" placeholder="e.g. 21" required></label>
+        <label>Humidity (%) <input type="number" name="humidity" step="any" placeholder="e.g. 82" required></label>
+        <label>Soil pH <input type="number" name="ph" step="any" min="0" max="14" placeholder="e.g. 6.5" required></label>
+        <label>Rainfall (mm) <input type="number" name="rainfall" step="any" placeholder="e.g. 202" required></label>
+      </div>
+      <button type="submit" class="btn btn-primary">Get recommendation</button>
+    </form>
+    <div id="result" class="result-box" hidden>
+      <h3>Recommended crop</h3>
+      <p class="result-main"><span id="res-crop"></span></p>
+      <details class="top-k">
+        <summary>Alternative crops</summary>
+        <ul id="alt-list"></ul>
+      </details>
+    </div>
+    <div id="error" class="error-box" hidden></div>
+    <div id="loading" class="loading" hidden>Computing…</div>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+(function() {
+  const form = document.getElementById('recommend-form');
+  const result = document.getElementById('result');
+  const error = document.getElementById('error');
+  const loading = document.getElementById('loading');
+
+  form.addEventListener('submit', async function(e) {
+    e.preventDefault();
+    result.hidden = true;
+    error.hidden = true;
+    error.textContent = '';
+    loading.hidden = false;
+    const obj = {
+      N: parseFloat(form.N.value),
+      P: parseFloat(form.P.value),
+      K: parseFloat(form.K.value),
+      temperature: parseFloat(form.temperature.value),
+      humidity: parseFloat(form.humidity.value),
+      ph: parseFloat(form.ph.value),
+      rainfall: parseFloat(form.rainfall.value)
+    };
+    try {
+      const r = await fetch('{{ url_for("recommend") }}', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(obj)
+      });
+      const data = await r.json();
+      loading.hidden = true;
+      if (!r.ok) {
+        error.textContent = data.error || 'Request failed';
+        error.hidden = false;
+        return;
+      }
+      document.getElementById('res-crop').textContent = data.recommended_crop || '—';
+      const list = document.getElementById('alt-list');
+      list.innerHTML = (data.alternatives || []).map(x =>
+        `<li>${x.crop}: ${(x.score * 100).toFixed(1)}%</li>`
+      ).join('');
+      result.hidden = false;
+    } catch (err) {
+      loading.hidden = true;
+      error.textContent = err.message || 'Network error';
+      error.hidden = false;
+    }
+  });
+})();
+</script>
+{% endblock %}

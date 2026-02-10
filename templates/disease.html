@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% block title %}Disease Detection — Plant Phenotyping Platform{% endblock %}
+{% block content %}
+<section class="page-section">
+  <div class="container">
+    <h1>Disease Detection &amp; Crop Classification</h1>
+    <p>Upload a plant leaf image (PNG or JPG). The model will predict crop type and disease with confidence.</p>
+    <div id="model-status" class="error-box" hidden></div>
+    <form id="disease-form" class="upload-form" action="{{ url_for('disease') }}" method="post" enctype="multipart/form-data">
+      <div class="file-zone" id="file-zone">
+        <input type="file" name="file" id="file" accept=".jpg,.jpeg,.png" required>
+        <label for="file">Choose leaf image or drag here</label>
+      </div>
+      <p id="selected-file" class="result-conf" hidden></p>
+      <button type="submit" class="btn btn-primary" id="submit-btn" disabled>Analyze</button>
+    </form>
+    <div id="result" class="result-box" hidden>
+      <h3>Result</h3>
+      <p class="result-main"><span id="res-crop"></span> — <span id="res-disease"></span></p>
+      <p class="result-conf">Confidence: <span id="res-conf"></span></p>
+      <details class="top-k">
+        <summary>Top predictions</summary>
+        <ul id="top-k-list"></ul>
+      </details>
+    </div>
+    <div id="error" class="error-box" hidden></div>
+    <div id="loading" class="loading" hidden>Analyzing…</div>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+(function() {
+  const form = document.getElementById('disease-form');
+  const fileInput = document.getElementById('file');
+  const fileZone = document.getElementById('file-zone');
+  const submitBtn = document.getElementById('submit-btn');
+  const result = document.getElementById('result');
+  const error = document.getElementById('error');
+  const loading = document.getElementById('loading');
+  const modelStatus = document.getElementById('model-status');
+  const selectedFile = document.getElementById('selected-file');
+
+  function updateSelectedFile() {
+    const hasFile = fileInput.files && fileInput.files.length > 0;
+    submitBtn.disabled = !hasFile;
+    fileZone.classList.toggle('has-file', hasFile);
+    if (hasFile) {
+      selectedFile.textContent = `Selected: ${fileInput.files[0].name}`;
+      selectedFile.hidden = false;
+    } else {
+      selectedFile.hidden = true;
+      selectedFile.textContent = '';
+    }
+  }
+
+  fileInput.addEventListener('change', function() {
+    updateSelectedFile();
+  });
+  fileZone.addEventListener('click', () => fileInput.click());
+  fileZone.addEventListener('dragover', e => { e.preventDefault(); fileZone.classList.add('drag'); });
+  fileZone.addEventListener('dragleave', () => fileZone.classList.remove('drag'));
+  fileZone.addEventListener('drop', e => {
+    e.preventDefault();
+    fileZone.classList.remove('drag');
+    if (e.dataTransfer.files.length) {
+      try {
+        const dt = new DataTransfer();
+        dt.items.add(e.dataTransfer.files[0]);
+        fileInput.files = dt.files;
+      } catch (_) {
+        // Some browsers restrict programmatic file assignment.
+      }
+      updateSelectedFile();
+    }
+  });
+
+  // Make model availability explicit to avoid confusion.
+  fetch('{{ url_for("health") }}')
+    .then(r => r.json())
+    .then(data => {
+      if (!data.disease_model_loaded) {
+        modelStatus.textContent = 'Disease model is still training or not saved yet. Image upload will fail until training finishes.';
+        modelStatus.hidden = false;
+      }
+    })
+    .catch(() => {});
+
+  form.addEventListener('submit', async function(e) {
+    e.preventDefault();
+    if (!fileInput.files.length) return;
+    result.hidden = true;
+    error.hidden = true;
+    error.textContent = '';
+    loading.hidden = false;
+    const fd = new FormData();
+    fd.append('file', fileInput.files[0]);
+    try {
+      const r = await fetch('{{ url_for("disease") }}', { method: 'POST', body: fd });
+      const raw = await r.text();
+      let data = null;
+      try {
+        data = raw ? JSON.parse(raw) : {};
+      } catch (_) {
+        data = null;
+      }
+      loading.hidden = true;
+      if (!r.ok) {
+        error.textContent = (data && data.error) ? data.error : (raw || 'Request failed');
+        error.hidden = false;
+        return;
+      }
+      if (!data) {
+        throw new Error(raw || 'Unexpected server response');
+      }
+      document.getElementById('res-crop').textContent = data.crop || data.class;
+      document.getElementById('res-disease').textContent = data.disease || '—';
+      document.getElementById('res-conf').textContent = (data.confidence * 100).toFixed(1) + '%';
+      const list = document.getElementById('top-k-list');
+      list.innerHTML = (data.top_k || []).map(x =>
+        `<li>${x.crop} — ${x.disease}: ${(x.confidence * 100).toFixed(1)}%</li>`
+      ).join('');
+      result.hidden = false;
+    } catch (err) {
+      loading.hidden = true;
+      error.textContent = err.message || 'Network error';
+      error.hidden = false;
+    }
+  });
+})();
+</script>
+{% endblock %}
